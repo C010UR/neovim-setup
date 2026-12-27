@@ -11,11 +11,6 @@ local python_root_markers = {
   "pyrightconfig.json",
 }
 
-local python_standalone = {
-  filetypes = { "python" },
-  extensions = { "py", "pyi", "pyw" },
-}
-
 return {
   {
     "nvim-treesitter/nvim-treesitter",
@@ -27,11 +22,9 @@ return {
       servers = {
         pyright = {
           root_markers = python_root_markers,
-          standalone = python_standalone,
         },
         ruff = {
           root_markers = python_root_markers,
-          standalone = python_standalone,
           cmd_env = { RUFF_TRACE = "messages" },
           init_options = {
             settings = {
@@ -67,6 +60,7 @@ return {
     optional = true,
     dependencies = {
       "mfussenegger/nvim-dap-python",
+      dependencies = { "mfussenegger/nvim-dap" },
       keys = {
         {
           "<leader>dPt",

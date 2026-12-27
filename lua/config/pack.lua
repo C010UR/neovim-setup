@@ -20,7 +20,11 @@ local state = {
 }
 
 -- This loader preserves the repo's declaration shape (merged specs, opts,
--- hooks, dependencies, and keys), but otherwise follows native vim.pack behavior.
+-- hooks, dependencies, and keys), while adding lazy loading on top of native
+-- vim.pack: plugins with keys/event/ft/cmd triggers (and their dependencies)
+-- are only added to 'runtimepath' and configured when first needed. Set
+-- `lazy = false` to force eager loading, or `lazy = true` to defer a plugin
+-- without triggers (load it through `require("config.pack").load_plugin`).
 
 local DISABLED_BUILTINS = {
   "gzip",
@@ -322,6 +326,54 @@ local function discover_specs()
   end
 end
 
+local function resolve_laziness()
+  for _, plugin in ipairs(state.order) do
+    plugin._parents = {}
+  end
+  for _, plugin in ipairs(state.order) do
+    for _, dep_name in ipairs(plugin.dependencies) do
+      local dep = state.plugins[dep_name]
+      if dep then
+        dep._parents[#dep._parents + 1] = plugin
+      end
+    end
+  end
+
+  local function has_trigger(plugin)
+    return #plugin.event > 0 or #plugin.ft > 0 or #plugin.cmd > 0 or #plugin.keys > 0
+  end
+
+  for _, plugin in ipairs(state.order) do
+    if plugin._lazy_explicit ~= nil then
+      plugin.lazy = plugin._lazy_explicit
+    else
+      plugin.lazy = has_trigger(plugin)
+    end
+  end
+
+  -- A plugin with no triggers that is only used as a dependency of lazy
+  -- plugins can be loaded together with them instead of eagerly at startup.
+  local changed = true
+  while changed do
+    changed = false
+    for _, plugin in ipairs(state.order) do
+      if plugin._lazy_explicit == nil and not plugin.lazy and #plugin._parents > 0 then
+        local all_lazy = true
+        for _, parent in ipairs(plugin._parents) do
+          if not parent.lazy then
+            all_lazy = false
+            break
+          end
+        end
+        if all_lazy then
+          plugin.lazy = true
+          changed = true
+        end
+      end
+    end
+  end
+end
+
 local function resolve_specs()
   local alias_map = {}
   for _, raw in ipairs(state.raw) do
@@ -381,9 +433,17 @@ local function resolve_specs()
           init_specs = {},
           build_specs = {},
           keys = {},
+          event = {},
+          ft = {},
+          cmd = {},
           dependencies = {},
           desc = nil,
           main = nil,
+          _lazy_explicit = nil,
+          _parents = {},
+          _loaded = false,
+          _rtp_added = false,
+          path = nil,
         }
         state.plugins[name] = plugin
       end
@@ -425,6 +485,18 @@ local function resolve_specs()
       for _, key_spec in ipairs(listify(raw.keys)) do
         plugin.keys[#plugin.keys + 1] = key_spec
       end
+      if raw.lazy ~= nil then
+        plugin._lazy_explicit = raw.lazy
+      end
+      for _, ev in ipairs(listify(raw.event)) do
+        plugin.event[#plugin.event + 1] = ev
+      end
+      for _, ft in ipairs(listify(raw.ft)) do
+        plugin.ft[#plugin.ft + 1] = ft
+      end
+      for _, cmd in ipairs(listify(raw.cmd)) do
+        plugin.cmd[#plugin.cmd + 1] = cmd
+      end
       for _, dep_raw in ipairs(raw._dependencies) do
         local dep_name = dep_raw._name
         local dep_group = dep_name and groups[dep_name] or nil
@@ -440,6 +512,7 @@ local function resolve_specs()
     end
   end
   table.sort(state.order, compare_plugins)
+  resolve_laziness()
 end
 
 local function ensure_packpath()
@@ -595,12 +668,99 @@ local function default_config(plugin, opts)
   end
 end
 
+local function packadd_plugin(plugin)
+  if plugin._rtp_added then
+    return true
+  end
+  if not plugin.src then
+    plugin._rtp_added = true
+    return true
+  end
+
+  local ok, err = pcall(vim.cmd.packadd, {
+    vim.fn.escape(plugin.name, " "),
+    bang = false,
+    magic = { file = false },
+  })
+  if not ok then
+    notify(("Failed to load plugin %s: %s"):format(plugin.name, err), vim.log.levels.ERROR)
+    return false
+  end
+  plugin._rtp_added = true
+
+  if vim.v.vim_did_enter == 1 and plugin.path then
+    for _, script in ipairs(vim.fn.glob(plugin.path .. "/after/plugin/**/*.{vim,lua}", false, true)) do
+      pcall(vim.cmd.source, { script, magic = { file = false } })
+    end
+  end
+  return true
+end
+
+local function source_ftplugin(plugin)
+  if not plugin.path then
+    return
+  end
+  local ft = vim.bo.filetype
+  if ft == "" then
+    return
+  end
+  for _, root in ipairs({ "ftplugin", "after/ftplugin" }) do
+    for _, ext in ipairs({ "lua", "vim" }) do
+      local file = plugin.path .. "/" .. root .. "/" .. ft .. "." .. ext
+      if vim.uv.fs_stat(file) then
+        pcall(vim.cmd.source, { file, magic = { file = false } })
+      end
+    end
+    local dir = plugin.path .. "/" .. root .. "/" .. ft
+    if vim.fn.isdirectory(dir) == 1 then
+      for _, script in ipairs(vim.fn.glob(dir .. "/*.{lua,vim}", false, true)) do
+        pcall(vim.cmd.source, { script, magic = { file = false } })
+      end
+    end
+  end
+end
+
+local function ensure_loaded(plugin, visiting)
+  if plugin._loaded then
+    return true
+  end
+  visiting = visiting or {}
+  if visiting[plugin.name] then
+    return true
+  end
+  visiting[plugin.name] = true
+
+  local deps = {}
+  for _, dep_name in ipairs(plugin.dependencies) do
+    local dep = state.plugins[dep_name]
+    if dep then
+      deps[#deps + 1] = dep
+    end
+  end
+  table.sort(deps, compare_plugins)
+  for _, dep in ipairs(deps) do
+    if not ensure_loaded(dep, visiting) then
+      visiting[plugin.name] = nil
+      return false
+    end
+  end
+
+  if packadd_plugin(plugin) then
+    plugin._loaded = true
+  end
+  visiting[plugin.name] = nil
+  return plugin._loaded
+end
+
 local function configure_plugin(plugin, visiting)
   if state.configured[plugin.name] then
     return
   end
   visiting = visiting or {}
   if visiting[plugin.name] then
+    return
+  end
+  if not ensure_loaded(plugin, {}) then
     return
   end
   visiting[plugin.name] = true
@@ -627,10 +787,11 @@ local function configure_plugin(plugin, visiting)
   end
 
   state.configured[plugin.name] = true
+  source_ftplugin(plugin)
   visiting[plugin.name] = nil
 end
 
-local function register_keymap(key_spec)
+local function register_keymap(plugin, key_spec)
   local lhs = key_spec[1]
   local rhs = key_spec[2]
   if type(lhs) ~= "string" or (type(rhs) ~= "function" and type(rhs) ~= "string") then
@@ -646,18 +807,107 @@ local function register_keymap(key_spec)
     silent = key_spec.silent ~= false,
   }
 
+  local mapped_rhs = rhs
+  if plugin and plugin.lazy then
+    local function load()
+      M.load_plugin(plugin.name)
+    end
+    if type(rhs) == "function" then
+      mapped_rhs = function(...)
+        load()
+        return rhs(...)
+      end
+    elseif key_spec.expr then
+      mapped_rhs = function()
+        load()
+        return vim.api.nvim_eval(rhs)
+      end
+    else
+      local command = rhs:match("^<[Cc][Mm][Dd]>(.*)<[Cc][Rr]>$")
+      if command then
+        mapped_rhs = function()
+          load()
+          local ok, err = pcall(vim.cmd, command)
+          if not ok then
+            notify(("Keymap %s failed: %s"):format(lhs, err), vim.log.levels.ERROR)
+          end
+        end
+      else
+        mapped_rhs = function()
+          load()
+          local keys = vim.api.nvim_replace_termcodes(rhs, true, false, true)
+          vim.api.nvim_feedkeys(keys, "m", false)
+        end
+      end
+    end
+  end
+
   if key_spec.ft then
     vim.api.nvim_create_autocmd("FileType", {
       group = state.keymap_group,
       pattern = key_spec.ft,
       callback = function(event)
-        vim.keymap.set(mode, lhs, rhs, vim.tbl_extend("force", map_opts, { buffer = event.buf }))
+        vim.keymap.set(mode, lhs, mapped_rhs, vim.tbl_extend("force", map_opts, { buffer = event.buf }))
       end,
     })
     return
   end
 
-  vim.keymap.set(mode, lhs, rhs, map_opts)
+  vim.keymap.set(mode, lhs, mapped_rhs, map_opts)
+end
+
+local function register_lazy_triggers(plugin)
+  if not plugin.lazy then
+    return
+  end
+
+  for _, ev in ipairs(plugin.event) do
+    local event_name, pattern = ev, "*"
+    if type(ev) == "table" then
+      event_name = ev.event or ev[1]
+      pattern = ev.pattern or ev[2] or "*"
+    end
+    if type(event_name) == "string" then
+      vim.api.nvim_create_autocmd(event_name, {
+        group = state.load_group,
+        pattern = pattern,
+        once = true,
+        callback = function()
+          M.load_plugin(plugin.name)
+        end,
+      })
+    end
+  end
+
+  if #plugin.ft > 0 then
+    vim.api.nvim_create_autocmd("FileType", {
+      group = state.load_group,
+      pattern = plugin.ft,
+      once = true,
+      callback = function()
+        M.load_plugin(plugin.name)
+      end,
+    })
+  end
+
+  for _, cmd in ipairs(plugin.cmd) do
+    if type(cmd) == "string" and cmd ~= "" then
+      vim.api.nvim_create_user_command(cmd, function(opts)
+        pcall(vim.api.nvim_del_user_command, cmd)
+        if not M.load_plugin(plugin.name) then
+          return
+        end
+        local args = opts.args or ""
+        local ok, err = pcall(vim.cmd, cmd .. (args ~= "" and (" " .. args) or ""))
+        if not ok then
+          notify(("Failed to run :%s: %s"):format(cmd, err), vim.log.levels.ERROR)
+        end
+      end, {
+        nargs = "*",
+        desc = ("Lazy-load %s"):format(plugin.name),
+      })
+    end
+  end
 end
 
 -- Hook actions support functions, Ex command strings, lists of actions, or
@@ -803,7 +1053,7 @@ local function run_plugin_hooks(stage, event)
     return
   end
 
-  local loaded_state = { loaded = data.active }
+  local loaded_state = { loaded = plugin._rtp_added == true }
   for _, action in ipairs(actions) do
     run_hook_action(plugin, event, action, loaded_state)
   end
@@ -826,6 +1076,7 @@ local function bootstrap_plugins()
 
   state.hook_group = vim.api.nvim_create_augroup("config_pack_hooks", { clear = true })
   state.keymap_group = vim.api.nvim_create_augroup("config_pack_keymaps", { clear = true })
+  state.load_group = vim.api.nvim_create_augroup("config_pack_load", { clear = true })
 
   register_hook_autocmds()
 
@@ -848,18 +1099,43 @@ local function bootstrap_plugins()
   end
 
   vim.pack.add(specs, {
-    load = true,
+    load = function(data)
+      local plugin = state.plugins[data.spec.name]
+      if plugin then
+        plugin.path = data.path
+      end
+    end,
     confirm = false,
   })
 
   for _, plugin in ipairs(state.order) do
-    configure_plugin(plugin)
+    register_lazy_triggers(plugin)
+  end
+  for _, plugin in ipairs(state.order) do
+    if not plugin.lazy then
+      M.load_plugin(plugin.name)
+    end
   end
   for _, plugin in ipairs(state.order) do
     for _, key_spec in ipairs(plugin.keys) do
-      register_keymap(key_spec)
+      register_keymap(plugin, key_spec)
     end
   end
+end
+
+function M.load_plugin(name)
+  local plugin = state.plugins[name]
+  if not plugin then
+    return false
+  end
+  if state.configured[plugin.name] then
+    return true
+  end
+  if not ensure_loaded(plugin, {}) then
+    return false
+  end
+  configure_plugin(plugin)
+  return state.configured[plugin.name] == true
 end
 
 function M.open_undotree()
@@ -880,7 +1156,7 @@ function M.setup()
     ok, pack = pcall(require, "vim.pack")
   end
   if not ok or not pack then
-    error("This config requires Neovim 0.12 with the bundled vim.pack runtime")
+    error("This config requires Neovim 0.13 with the bundled vim.pack runtime")
   end
   vim.pack = pack
 

@@ -11,10 +11,26 @@ local lua_root_markers = {
   ".git",
 }
 
-local lua_standalone = {
-  filetypes = { "lua" },
-  extensions = { "lua" },
-}
+-- lspconfig ships some legacy/integration-only filetype aliases that are not
+-- recognized by this Neovim runtime. Drop them from resolved configs so only
+-- filetypes Neovim can actually assign remain (and :checkhealth stays clean).
+local function filter_unknown_filetypes()
+  if not (vim.filetype and vim.filetype._get_known_filetypes) then
+    return
+  end
+  local known = vim.filetype._get_known_filetypes()
+  for _, config in ipairs(vim.lsp.get_configs({ enabled = true })) do
+    local filetypes = config.filetypes
+    if type(filetypes) == "table" then
+      local filtered = vim.tbl_filter(function(ft)
+        return known[ft] == true
+      end, filetypes)
+      if #filtered ~= #filetypes then
+        vim.lsp.config(config.name, { filetypes = filtered })
+      end
+    end
+  end
+end
 
 return {
   {
@@ -77,7 +93,6 @@ return {
         stylua = { enabled = false },
         lua_ls = {
           root_markers = lua_root_markers,
-          standalone = lua_standalone,
           settings = {
             Lua = {
               workspace = {
@@ -126,17 +141,13 @@ return {
           end
           local buf = event.buf
 
-          if
-            opts.completion.autotrigger
-            and vim.lsp.completion
-            and client:supports_method("textDocument/completion")
-          then
+          if opts.completion.autotrigger and client:supports_method("textDocument/completion") then
             vim.lsp.completion.enable(true, client.id, buf, {
               autotrigger = true,
             })
           end
 
-          if opts.inlay_hints.enabled and vim.lsp.inlay_hint then
+          if opts.inlay_hints.enabled then
             if
               not vim.tbl_contains(opts.inlay_hints.exclude, vim.bo[buf].filetype)
               and client:supports_method("textDocument/inlayHint")
@@ -154,7 +165,7 @@ return {
             end
           end
 
-          if opts.codelens.enabled and vim.lsp.codelens and client:supports_method("textDocument/codeLens") then
+          if opts.codelens.enabled and client:supports_method("textDocument/codeLens") then
             vim.lsp.codelens.refresh()
             vim.api.nvim_create_autocmd({ "BufEnter", "CursorHold", "InsertLeave" }, {
               buffer = buf,
@@ -200,10 +211,6 @@ return {
           return false
         end
 
-        server_opts.root_dir = lsp.resolve_root_dir(server_opts) or server_opts.root_dir
-        server_opts.standalone = nil
-        server_opts.workspace_required = nil
-
         vim.lsp.config(server, server_opts)
         if not use_mason then
           vim.lsp.enable(server)
@@ -233,10 +240,13 @@ return {
           vim.notify(err, vim.log.levels.WARN, { title = "mason-lspconfig" })
         end
       end
+
+      filter_unknown_filetypes()
     end,
   },
   {
     "mason-org/mason.nvim",
+    lazy = false,
     keys = { { "<leader>cm", "<cmd>Mason<cr>", desc = "Mason" } },
     opts_extend = { "ensure_installed" },
     opts = {
@@ -248,25 +258,27 @@ return {
     },
     config = function(_, opts)
       require("mason").setup(opts)
-      local registry = require("mason-registry")
       local interactive = #vim.api.nvim_list_uis() > 0
       if interactive then
-        registry:on("package:install:success", function()
-          vim.defer_fn(function()
-            vim.api.nvim_exec_autocmds("FileType", {
-              buffer = vim.api.nvim_get_current_buf(),
-              modeline = false,
-            })
-          end, 100)
-        end)
-        registry.refresh(function()
-          for _, tool in ipairs(opts.ensure_installed) do
-            local ok, pkg = pcall(registry.get_package, tool)
-            if ok and pkg and not pkg:is_installed() then
-              pkg:install()
+        vim.defer_fn(function()
+          local registry = require("mason-registry")
+          registry:on("package:install:success", function()
+            vim.defer_fn(function()
+              vim.api.nvim_exec_autocmds("FileType", {
+                buffer = vim.api.nvim_get_current_buf(),
+                modeline = false,
+              })
+            end, 100)
+          end)
+          registry.refresh(function()
+            for _, tool in ipairs(opts.ensure_installed) do
+              local ok, pkg = pcall(registry.get_package, tool)
+              if ok and pkg and not pkg:is_installed() then
+                pkg:install()
+              end
             end
-          end
-        end)
+          end)
+        end, 100)
       end
     end,
   },

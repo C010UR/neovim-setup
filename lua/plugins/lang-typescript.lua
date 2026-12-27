@@ -1,7 +1,6 @@
 local lsp = require("config.lsp")
-local uri_util = require("config.uri")
 
-local biome_root_markers = { "biome.json", "biome.jsonc" }
+local biome_root_markers = { "biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc" }
 local eslint_root_markers = {
   "eslint.config.js",
   "eslint.config.mjs",
@@ -17,17 +16,6 @@ local eslint_root_markers = {
   ".eslintrc.yml",
 }
 local ts_root_markers = { "tsconfig.json", "tsconfig.base.json", "jsconfig.json", "package.json" }
-local ts_standalone = {
-  filetypes = {
-    "javascript",
-    "javascriptreact",
-    "javascript.jsx",
-    "typescript",
-    "typescriptreact",
-    "typescript.tsx",
-  },
-  extensions = { "js", "jsx", "cjs", "mjs", "ts", "tsx", "cts", "mts" },
-}
 
 return {
   {
@@ -54,14 +42,11 @@ return {
         },
         vtsls = {
           root_markers = ts_root_markers,
-          standalone = ts_standalone,
           filetypes = {
             "javascript",
             "javascriptreact",
-            "javascript.jsx",
             "typescript",
             "typescriptreact",
-            "typescript.tsx",
           },
           settings = {
             complete_function_calls = true,
@@ -109,7 +94,7 @@ return {
               function()
                 lsp.execute({
                   command = "typescript.findAllFileReferences",
-                  arguments = { uri_util.from_bufnr(0) },
+                  arguments = { vim.uri_from_bufnr(0) },
                   open = true,
                 })
               end,
@@ -174,14 +159,14 @@ return {
                 return
               end
               client.commands["_typescript.moveToFileRefactoring"] = function(command)
-                local action, uri, range = unpack(command.arguments)
+                local action, uri, range = table.unpack(command.arguments)
                 local function move(newf)
                   client:request("workspace/executeCommand", {
                     command = command.command,
                     arguments = { action, uri, range, newf },
                   })
                 end
-                local fname = uri_util.to_fname(uri)
+                local fname = vim.uri_to_fname(uri)
                 client:request("workspace/executeCommand", {
                   command = "typescript.tsserverRequest",
                   arguments = {
@@ -250,9 +235,12 @@ return {
       end
       opts.formatters = opts.formatters or {}
       opts.formatters["biome-check"] = vim.tbl_deep_extend("force", opts.formatters["biome-check"] or {}, {
-        require_cwd = true,
         condition = function(_, ctx)
-          return vim.fs.root(ctx.filename, biome_root_markers) ~= nil
+          local ft = ctx.buf and vim.bo[ctx.buf].filetype or ""
+          if not vim.tbl_contains(supported, ft) then
+            return true
+          end
+          return ctx.filename ~= nil and vim.fs.root(ctx.filename, biome_root_markers) ~= nil
         end,
       })
     end,

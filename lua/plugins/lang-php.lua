@@ -2,16 +2,7 @@
 local ROOT_MARKERS = {
   "composer.json",
   ".phpantom.toml",
-}
-
-local php_standalone = {
-  filetypes = { "php" },
-  extensions = { "php", "phtml", "inc" },
-}
-
-local twig_standalone = {
-  filetypes = { "twig" },
-  extensions = { "twig" },
+  "mago.toml",
 }
 
 local function setup_php()
@@ -28,27 +19,16 @@ return {
     init = setup_php,
     opts = {
       servers = {
+        -- Guard against Mason re-enabling Twiggy if it is ever installed again.
+        twiggy_language_server = { enabled = false },
         phpantom_lsp = {
           enabled = true,
+          -- Twig support ships with PHPantom main, ahead of a release.
+          cmd = { vim.fn.expand("~/.local/bin/phpantom_lsp") },
+          mason = false,
+          filetypes = { "php", "twig" },
           root_markers = ROOT_MARKERS,
-          standalone = php_standalone,
         },
-        twiggy_language_server = {
-          root_markers = ROOT_MARKERS,
-          standalone = twig_standalone,
-        },
-      },
-    },
-  },
-  {
-    "mason-org/mason.nvim",
-    opts = {
-      ensure_installed = {
-        "phpantom_lsp",
-        "phpcs",
-        "php-cs-fixer",
-        "twigcs",
-        "twig-cs-fixer",
       },
     },
   },
@@ -63,25 +43,5 @@ return {
         args = {},
       }
     end,
-  },
-  {
-    "mfussenegger/nvim-lint",
-    optional = true,
-    opts = {
-      linters_by_ft = {
-        php = { "phpcs" },
-        twig = { "twigcs" },
-      },
-    },
-  },
-  {
-    "stevearc/conform.nvim",
-    optional = true,
-    opts = {
-      formatters_by_ft = {
-        php = { "php_cs_fixer" },
-        twig = { "twig-cs-fixer" },
-      },
-    },
   },
 }

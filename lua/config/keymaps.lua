@@ -1,14 +1,11 @@
 local buffers = require("config.buffers")
 local format = require("config.format")
 local root = require("config.root")
-local uri = require("config.uri")
 
 local map = vim.keymap.set
 
 local function stop_snippet()
-  if vim.snippet and vim.snippet.stop then
-    pcall(vim.snippet.stop)
-  end
+  pcall(vim.snippet.stop)
 end
 
 local function diagnostic_goto(next, severity)
@@ -32,11 +29,11 @@ local function accept_completion_tab()
     return "<C-y>"
   end
 
-  if vim.lsp.inline_completion and vim.lsp.inline_completion.get() then
+  if vim.lsp.inline_completion.get() then
     return ""
   end
 
-  if vim.snippet and vim.snippet.active and vim.snippet.active({ direction = 1 }) then
+  if vim.snippet.active({ direction = 1 }) then
     return "<Cmd>lua vim.snippet.jump(1)<CR>"
   end
 
@@ -89,25 +86,25 @@ end, { desc = "Close Other Buffers" })
 
 map("n", "<leader>bD", "<cmd>:bd<cr>", { desc = "Close Buffer and Window" })
 
-map("n", "<leader>bc", function()
+local function copy_buffer_path(with_line)
   local path = Utils.relativePath()
   if path == nil then
     vim.notify("Buffer is not a file", vim.log.levels.ERROR)
     return
   end
+  if with_line then
+    path = path .. ":" .. Utils.currentLineNumber()
+  end
   vim.fn.setreg("+", path)
   vim.notify('Copied "' .. path .. '" to the clipboard')
+end
+
+map("n", "<leader>bc", function()
+  copy_buffer_path(false)
 end, { desc = "Copy Buffer Path" })
 
 map("n", "<leader>bC", function()
-  local path = Utils.relativePath()
-  if path == nil then
-    vim.notify("Buffer is not a file", vim.log.levels.ERROR)
-    return
-  end
-  path = path .. ":" .. Utils.currentLineNumber()
-  vim.fn.setreg("+", path)
-  vim.notify('Copied "' .. path .. '" to the clipboard')
+  copy_buffer_path(true)
 end, { desc = "Copy Buffer Path with Line Number" })
 
 map("n", "<leader>bn", function()
@@ -167,11 +164,7 @@ map("i", ".", ".<c-g>u", { desc = "Insert Period (Undo Breakpoint)" })
 map("i", ";", ";<c-g>u", { desc = "Insert Semicolon (Undo Breakpoint)" })
 map({ "i", "x", "n", "s" }, "<C-s>", "<cmd>w<cr><esc>", { desc = "Save File" })
 map({ "i", "s" }, "<Tab>", accept_completion_tab, { expr = true, desc = "Accept Completion / Jump Snippet" })
-map("i", "<C-Space>", function()
-  if vim.lsp.completion then
-    vim.lsp.completion.get()
-  end
-end, { desc = "Trigger Completion" })
+map("i", "<C-Space>", vim.lsp.completion.get, { desc = "Trigger Completion" })
 map("x", "<", "<gv", { desc = "Indent Left and Reselect" })
 map("x", ">", ">gv", { desc = "Indent Right and Reselect" })
 
@@ -197,8 +190,7 @@ local function trouble_toggle(mode)
     trouble.toggle({ mode = mode, focus = false })
     return
   end
-  local cmd = mode == "loclist"
-      and (vim.fn.getloclist(0, { winid = 0 }).winid ~= 0 and vim.cmd.lclose or vim.cmd.lopen)
+  local cmd = mode == "loclist" and (vim.fn.getloclist(0, { winid = 0 }).winid ~= 0 and vim.cmd.lclose or vim.cmd.lopen)
     or (vim.fn.getqflist({ winid = 0 }).winid ~= 0 and vim.cmd.cclose or vim.cmd.copen)
   local ok_cmd, err = pcall(cmd)
   if not ok_cmd and err then
@@ -247,20 +239,16 @@ Snacks.toggle.indent():map("<leader>ug")
 Snacks.toggle.scroll():map("<leader>uS")
 Snacks.toggle.profiler():map("<leader>dpp")
 Snacks.toggle.profiler_highlights():map("<leader>dph")
-if vim.lsp.inlay_hint then
-  Snacks.toggle.inlay_hints():map("<leader>uh")
-end
-if vim.lsp.inline_completion then
-  Snacks.toggle({
-    name = "Inline Completion",
-    get = function()
-      return vim.lsp.inline_completion.is_enabled({ bufnr = 0 })
-    end,
-    set = function(state)
-      vim.lsp.inline_completion.enable(state, { bufnr = 0 })
-    end,
-  }):map("<leader>ue")
-end
+Snacks.toggle.inlay_hints():map("<leader>uh")
+Snacks.toggle({
+  name = "Inline Completion",
+  get = function()
+    return vim.lsp.inline_completion.is_enabled({ bufnr = 0 })
+  end,
+  set = function(state)
+    vim.lsp.inline_completion.enable(state, { bufnr = 0 })
+  end,
+}):map("<leader>ue")
 
 -- Git helpers and repository-aware tools.
 if vim.fn.executable("lazygit") == 1 then
@@ -294,25 +282,6 @@ map({ "n", "x" }, "<leader>gY", function()
     notify = false,
   })
 end, { desc = "Copy Git Browse URL" })
-
--- Open URL under cursor or selection.
-map("n", "gx", function()
-  local url = uri.get_url_under_cursor()
-  if url then
-    uri.open(url)
-  else
-    vim.notify("No URL found under cursor", vim.log.levels.WARN)
-  end
-end, { desc = "Open URL under cursor" })
-
-map("x", "gx", function()
-  local url = uri.get_visual_selection()
-  if url and url ~= "" then
-    uri.open(url)
-  else
-    vim.notify("No URL selected", vim.log.levels.WARN)
-  end
-end, { desc = "Open selected URL" })
 
 -- Inspection and terminal helpers.
 map("n", "<leader>qq", "<cmd>qa<cr>", { desc = "Quit All Windows" })

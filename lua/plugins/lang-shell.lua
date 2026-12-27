@@ -1,8 +1,8 @@
-local shell_standalone = {
-  filetypes = { "sh", "bash", "zsh", "ksh" },
-  extensions = { "sh", "bash", "zsh", "ksh" },
-  filenames = { ".bashrc", ".bash_profile", ".profile", ".zshrc", ".zprofile", ".zshenv", ".kshrc" },
-}
+vim.filetype.add({
+  pattern = {
+    ["%.env%.[%w_.-]+"] = "sh",
+  },
+})
 
 return {
   -- Shared support for shell scripting and shell-adjacent files.
@@ -15,12 +15,6 @@ return {
         end
       end
 
-      vim.filetype.add({
-        pattern = {
-          ["%.env%.[%w_.-]+"] = "sh",
-        },
-      })
-
       for _, lang in ipairs({ "bash", "fish" }) do
         add(lang)
       end
@@ -30,9 +24,7 @@ return {
     "neovim/nvim-lspconfig",
     opts = {
       servers = {
-        bashls = {
-          standalone = shell_standalone,
-        },
+        bashls = {},
         fish_lsp = {},
       },
     },

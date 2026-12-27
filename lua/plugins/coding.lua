@@ -308,9 +308,8 @@ return {
         options = {},
       },
     },
-    vim.keymap.set("n", "<leader>s", ":Namu workspace<cr>", {
-      desc = "Symbols (Workspace)",
-      silent = true,
-    }),
+    keys = {
+      { "<leader>s", "<cmd>Namu workspace<cr>", desc = "Symbols (Workspace)" },
+    },
   },
 }

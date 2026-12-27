@@ -1,18 +1,39 @@
 local buffers = require("config.buffers")
 local icons = require("config.icons")
 
+-- bufferline 4.9.1 still calls the deprecated vim.F.if_nil while setting
+-- highlights. Route those calls through vim.nonnil until upstream drops it.
+local function shim_bufferline_if_nil()
+  if not vim.nonnil then
+    return
+  end
+  local ok, highlights = pcall(require, "bufferline.highlights")
+  if not ok or not highlights or highlights._config_if_nil_shim then
+    return
+  end
+  local set = highlights.set
+  highlights.set = function(name, opts)
+    local if_nil = vim.F.if_nil
+    vim.F.if_nil = vim.nonnil
+    local set_ok, result = pcall(set, name, opts)
+    vim.F.if_nil = if_nil
+    if not set_ok then
+      error(result)
+    end
+    return result
+  end
+  highlights._config_if_nil_shim = true
+end
+
 return {
   {
     "akinsho/bufferline.nvim",
+    lazy = false,
     keys = {
       { "<leader>bp", "<Cmd>BufferLineTogglePin<CR>", desc = "Toggle Buffer Pin" },
       { "<leader>bP", "<Cmd>BufferLineGroupClose ungrouped<CR>", desc = "Close Non-Pinned Buffers" },
       { "<leader>br", "<Cmd>BufferLineCloseRight<CR>", desc = "Close Buffers to the Right" },
       { "<leader>bl", "<Cmd>BufferLineCloseLeft<CR>", desc = "Close Buffers to the Left" },
-      { "<S-h>", "<cmd>BufferLineCyclePrev<cr>", desc = "Prev Buffer" },
-      { "<S-l>", "<cmd>BufferLineCycleNext<cr>", desc = "Next Buffer" },
-      { "[b", "<cmd>BufferLineCyclePrev<cr>", desc = "Prev Buffer" },
-      { "]b", "<cmd>BufferLineCycleNext<cr>", desc = "Next Buffer" },
       { "[B", "<cmd>BufferLineMovePrev<cr>", desc = "Move Buffer Left" },
       { "]B", "<cmd>BufferLineMoveNext<cr>", desc = "Move Buffer Right" },
       { "<leader>bj", "<cmd>BufferLinePick<cr>", desc = "Pick Buffer" },
@@ -45,11 +66,14 @@ return {
       },
     },
     config = function(_, opts)
+      shim_bufferline_if_nil()
       require("bufferline").setup(opts)
       vim.api.nvim_create_autocmd({ "BufAdd", "BufDelete" }, {
         callback = function()
           vim.schedule(function()
-            pcall(nvim_bufferline)
+            if type(_G.nvim_bufferline) == "function" then
+              pcall(_G.nvim_bufferline)
+            end
           end)
         end,
       })

@@ -4,6 +4,10 @@ return {
     priority = 2000,
     lazy = false,
     config = function()
+      -- Palette pulled from the local PhpStorm install; see the module header.
+      -- Applied only for jb so the other themes stay selectable.
+      local phpstorm = require("config.phpstorm_theme")
+
       -- jb styles snacks floats as lighter "tool windows" (#2b2d30) with
       -- deliberately hidden borders. We want snacks windows to follow the
       -- editor background instead, with visible border chars.
@@ -34,9 +38,15 @@ return {
       end
       vim.api.nvim_create_autocmd("ColorScheme", {
         group = vim.api.nvim_create_augroup("config_jb_float_borders", { clear = true }),
-        callback = fix_borders,
+        callback = function()
+          if vim.g.colors_name == "jb" then
+            phpstorm.apply()
+          end
+          fix_borders()
+        end,
       })
       vim.cmd.colorscheme("jb")
+      phpstorm.apply()
       fix_borders()
     end,
   },

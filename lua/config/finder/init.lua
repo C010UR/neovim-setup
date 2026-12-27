@@ -58,6 +58,9 @@ function M.open(id, opts)
   end
 
   local source = SOURCES[id] or id
+  if opts.cwd == nil and opts.root ~= false then
+    opts.cwd = M.root(opts)
+  end
   return Snacks.picker.pick(source, opts)
 end
 

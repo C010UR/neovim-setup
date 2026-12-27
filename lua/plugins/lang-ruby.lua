@@ -8,12 +8,6 @@ local ruby_root_markers = {
   "Rakefile",
 }
 
-local ruby_standalone = {
-  filetypes = { "ruby" },
-  extensions = { "rb", "rake", "gemspec", "ru" },
-  filenames = { "Gemfile", "Rakefile", "Guardfile", "Capfile", "Podfile", "Fastfile", "Brewfile" },
-}
-
 return {
   {
     "nvim-treesitter/nvim-treesitter",
@@ -26,23 +20,18 @@ return {
         ruby_lsp = {
           enabled = ruby_lsp == "ruby_lsp",
           root_markers = ruby_root_markers,
-          standalone = ruby_standalone,
         },
         solargraph = {
           enabled = ruby_lsp == "solargraph",
           root_markers = ruby_root_markers,
-          standalone = ruby_standalone,
         },
         rubocop = {
           enabled = formatter == "rubocop" and ruby_lsp ~= "solargraph",
           root_markers = ruby_root_markers,
-          standalone = ruby_standalone,
-          cmd = { "bundle", "exec", "rubocop", "--lsp" },
         },
         standardrb = {
           enabled = formatter == "standardrb",
           root_markers = ruby_root_markers,
-          standalone = ruby_standalone,
         },
       },
     },

@@ -2,17 +2,19 @@
 vim.g.mapleader = " "
 vim.g.maplocalleader = "\\"
 
--- Global toggles and project-root behavior shared by other modules.
+-- Global toggles shared by other modules. Project-root markers live in
+-- lua/config/root.lua (override them with vim.g.root_markers if needed).
 vim.g.autoformat = false
 vim.g.snacks_animate = false
--- Root detection (see lua/config/root.lua): a nested list means equal
--- priority — the nearest ancestor directory containing ANY of these wins.
-vim.g.root_markers = {
-  { ".git", "package.json", "composer.json", "Cargo.toml", "go.mod", "pyproject.toml", "stylua.toml", ".luarc.json", "lua" },
-}
 
 vim.g.config_scaffold_lsp_file_rename = true
 vim.g.config_scaffold_lsp_rename_timeout_ms = 10000
+
+-- Optional remote-plugin host providers are unused; skip their host checks.
+vim.g.loaded_node_provider = 0
+vim.g.loaded_perl_provider = 0
+vim.g.loaded_python3_provider = 0
+vim.g.loaded_ruby_provider = 0
 
 local opt = vim.opt
 

@@ -101,7 +101,6 @@ local function setup_highlights()
     StGitBranch = "Special",
     FileModifiedIcon = "WarningMsg",
     RecordingHl = "DiagnosticError",
-    LazyCheckHl = "WarningMsg",
     ErrorHl = "DiagnosticError",
     WarningHl = "DiagnosticWarn",
     HintsHl = "DiagnosticHint",
@@ -124,20 +123,6 @@ end
 
 local function mode_part(group, label)
   return "%#StBase#%#" .. group .. "# " .. label .. " %#StBase#"
-end
-
-local function get_lazy_updates()
-  local ok, lazy_status = pcall(require, "lazy.status")
-  if not ok or lazy_status.has_updates() == false then
-    return nil
-  end
-
-  local updates = lazy_status.updates()
-  if updates == nil or updates == "" then
-    return nil
-  end
-
-  return hl("LazyCheckHl", lualine.sanitize_statusline(updates))
 end
 
 local function get_mode()
@@ -291,7 +276,7 @@ function M.render()
 
   return left
     .. "%#StBase#%="
-    .. join(get_lsp_progress(), get_lazy_updates(), get_lsp_clients(), get_git(), get_macro_reading(), get_mode())
+    .. join(get_lsp_progress(), get_lsp_clients(), get_git(), get_macro_reading(), get_mode())
 end
 
 function M.setup()
@@ -316,7 +301,7 @@ function M.setup()
 
   vim.api.nvim_create_autocmd("User", {
     group = vim.api.nvim_create_augroup("config_statusline_user", { clear = true }),
-    pattern = { "GitSignsUpdate", "LazyCheck" },
+    pattern = { "GitSignsUpdate" },
     callback = function()
       vim.cmd.redrawstatus()
     end,

@@ -102,6 +102,7 @@ return {
     dependencies = {
       "amansingh-afk/milli.nvim",
     },
+    lazy = false,
     priority = 1000,
     opts = function()
       local splash = resolve_splash()
@@ -205,7 +206,7 @@ return {
               end)
             end,
             flash = function(picker_instance)
-              if not package.loaded["flash"] then
+              if not require("config.pack").load_plugin("flash.nvim") then
                 return
               end
               require("flash").jump({
@@ -253,20 +254,20 @@ return {
                 icon = " ",
                 key = "r",
                 desc = "Find Recent Files",
-                action = ":lua require('config.pick').open('oldfiles')",
+                action = ":lua require('config.finder').open('oldfiles')",
               },
               {
                 icon = " ",
                 key = "c",
                 desc = "Config Files",
-                action = ":lua require('config.pick').open('files', { cwd = vim.fn.stdpath('config') })",
+                action = ":lua require('config.finder').open('files', { cwd = vim.fn.stdpath('config') })",
               },
               { icon = " ", key = "p", desc = "Projects", action = ":lua Snacks.picker.projects()" },
               {
                 icon = " ",
                 key = "s",
                 desc = "Restore Session",
-                action = ":lua require('persistence').load({ last = true })",
+                action = ":lua if require('config.pack').load_plugin('persistence.nvim') then require('persistence').load({ last = true }) end",
               },
               { icon = "󰒲 ", key = "l", desc = "Plugins", action = ":Pack" },
               { icon = " ", key = "q", desc = "Quit Neovim", action = ":qa" },
@@ -424,5 +425,4 @@ return {
       },
     },
   },
-  { "nvim-lua/plenary.nvim" },
 }

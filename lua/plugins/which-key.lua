@@ -1,5 +1,6 @@
 return {
   "folke/which-key.nvim",
+  lazy = false,
   opts_extend = { "spec" },
   opts = {
     preset = "helix",

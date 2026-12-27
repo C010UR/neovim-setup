@@ -5,14 +5,10 @@ local cargo_root_markers = {
   "rust-project.json",
 }
 
-local rust_standalone = {
-  filetypes = { "rust" },
-  extensions = { "rs" },
-}
-
 return {
   {
     "Saecki/crates.nvim",
+    ft = { "rust", "toml" },
     opts = {
       completion = {
         crates = {
@@ -44,6 +40,8 @@ return {
   },
   {
     "mrcjkb/rustaceanvim",
+    ft = { "rust" },
+    dependencies = { "mfussenegger/nvim-dap" },
     opts = {
       server = {
         on_attach = function(_, bufnr)
@@ -114,7 +112,6 @@ return {
         bacon_ls = {
           enabled = diagnostics == "bacon-ls",
           root_markers = cargo_root_markers,
-          standalone = rust_standalone,
         },
         rust_analyzer = { enabled = false },
       },

@@ -92,26 +92,6 @@ return {
         end,
         desc = "Document Symbols",
       },
-      {
-        "[q",
-        function()
-          local ok, err = pcall(vim.cmd.cprev)
-          if not ok then
-            vim.notify(err, vim.log.levels.ERROR)
-          end
-        end,
-        desc = "Prev Quickfix Item",
-      },
-      {
-        "]q",
-        function()
-          local ok, err = pcall(vim.cmd.cnext)
-          if not ok then
-            vim.notify(err, vim.log.levels.ERROR)
-          end
-        end,
-        desc = "Next Quickfix Item",
-      },
     },
   },
   {

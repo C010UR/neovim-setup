@@ -2,6 +2,11 @@ vim.filetype.add({
   extension = { mdx = "markdown.mdx" },
 })
 
+local function is_markdown(buf)
+  local ft = buf and vim.bo[buf].filetype or ""
+  return ft == "markdown" or ft == "markdown.mdx"
+end
+
 return {
   {
     "stevearc/conform.nvim",
@@ -10,15 +15,22 @@ return {
       formatters = {
         ["markdown-toc"] = {
           condition = function(_, ctx)
+            if not is_markdown(ctx.buf) then
+              return true
+            end
             for _, line in ipairs(vim.api.nvim_buf_get_lines(ctx.buf, 0, -1, false)) do
               if line:find("<!%-%- toc %-%->") then
                 return true
               end
             end
+            return false
           end,
         },
         ["markdownlint-cli2"] = {
           condition = function(_, ctx)
+            if not is_markdown(ctx.buf) then
+              return true
+            end
             local diag = vim.tbl_filter(function(d)
               return d.source == "markdownlint"
             end, vim.diagnostic.get(ctx.buf))

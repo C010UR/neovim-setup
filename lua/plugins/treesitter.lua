@@ -76,22 +76,33 @@ return {
   {
     "nvim-treesitter/nvim-treesitter-textobjects",
     branch = "main",
+    dependencies = { "nvim-treesitter/nvim-treesitter" },
     opts = {
       move = {
-        enable = true,
         set_jumps = true,
-        goto_next_start = { ["]f"] = "@function.outer", ["]c"] = "@class.outer", ["]a"] = "@parameter.inner" },
-        goto_next_end = { ["]F"] = "@function.outer", ["]C"] = "@class.outer", ["]A"] = "@parameter.inner" },
-        goto_previous_start = { ["[f"] = "@function.outer", ["[c"] = "@class.outer", ["[a"] = "@parameter.inner" },
-        goto_previous_end = { ["[F"] = "@function.outer", ["[C"] = "@class.outer", ["[A"] = "@parameter.inner" },
       },
     },
     config = function(_, opts)
-      local ok, textobjects = pcall(require, "nvim-treesitter-textobjects")
-      if ok and textobjects.setup then
-        textobjects.setup(opts)
-      else
-        require("nvim-treesitter.configs").setup({ textobjects = opts })
+      require("nvim-treesitter-textobjects").setup(opts)
+
+      local move = require("nvim-treesitter-textobjects.move")
+      local function map(method, mode, rhs, query)
+        vim.keymap.set(mode, rhs, function()
+          move[method](query, "textobjects")
+        end, { desc = ("Treesitter %s %s"):format(method:gsub("_", " "), query) })
+      end
+
+      for lhs, query in pairs({ ["]f"] = "@function.outer", ["]c"] = "@class.outer", ["]a"] = "@parameter.inner" }) do
+        map("goto_next_start", { "n", "x", "o" }, lhs, query)
+      end
+      for lhs, query in pairs({ ["]F"] = "@function.outer", ["]C"] = "@class.outer", ["]A"] = "@parameter.inner" }) do
+        map("goto_next_end", { "n", "x", "o" }, lhs, query)
+      end
+      for lhs, query in pairs({ ["[f"] = "@function.outer", ["[c"] = "@class.outer", ["[a"] = "@parameter.inner" }) do
+        map("goto_previous_start", { "n", "x", "o" }, lhs, query)
+      end
+      for lhs, query in pairs({ ["[F"] = "@function.outer", ["[C"] = "@class.outer", ["[A"] = "@parameter.inner" }) do
+        map("goto_previous_end", { "n", "x", "o" }, lhs, query)
       end
     end,
   },
