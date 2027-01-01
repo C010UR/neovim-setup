@@ -1,11 +1,14 @@
+local env = require("config.env")
+
 return {
   {
     "mfussenegger/nvim-lint",
+    event = { "BufReadPre", "BufNewFile" },
     opts = {
       events = { "BufWritePost", "BufReadPost", "InsertLeave" },
-      linters_by_ft = {
+      linters_by_ft = env.has("fish") and {
         fish = { "fish" },
-      },
+      } or {},
     },
     config = function(_, opts)
       local lint = require("lint")

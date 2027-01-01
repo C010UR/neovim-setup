@@ -57,7 +57,6 @@ return {
           return vim.trim(ret)
         end,
         offsets = {
-          { filetype = "neo-tree", text = "Neo-tree", highlight = "Directory", text_align = "left" },
           { filetype = "snacks_layout_box" },
         },
         get_element_icon = function(opts)
@@ -80,21 +79,6 @@ return {
     end,
   },
   {
-    "SmiteshP/nvim-navic",
-    init = function()
-      vim.g.statusline_laststatus = vim.o.laststatus
-      if vim.fn.argc(-1) > 0 then
-        vim.o.statusline = " "
-      else
-        vim.o.laststatus = 0
-      end
-    end,
-    config = function()
-      vim.o.laststatus = vim.g.statusline_laststatus
-      require("config.statusline").setup()
-    end,
-  },
-  {
     "nvim-mini/mini.icons",
     opts = {
       file = {
@@ -111,55 +95,5 @@ return {
         return package.loaded["nvim-web-devicons"]
       end
     end,
-  },
-  {
-    "nvim-mini/mini.indentscope",
-    version = false,
-    opts = function()
-      return {
-        symbol = "│",
-        options = { try_as_border = true },
-        draw = {
-          animation = require("mini.indentscope").gen_animation.none(),
-        },
-      }
-    end,
-    init = function()
-      vim.api.nvim_create_autocmd("FileType", {
-        pattern = {
-          "alpha",
-          "dashboard",
-          "fzf",
-          "help",
-          "lazy",
-          "mason",
-          "neo-tree",
-          "notify",
-          "sidekick_terminal",
-          "snacks_dashboard",
-          "snacks_notif",
-          "snacks_terminal",
-          "snacks_win",
-          "toggleterm",
-        },
-        callback = function()
-          vim.b.miniindentscope_disable = true
-        end,
-      })
-      vim.api.nvim_create_autocmd("User", {
-        pattern = "SnacksDashboardOpened",
-        callback = function(data)
-          vim.b[data.buf].miniindentscope_disable = true
-        end,
-      })
-    end,
-  },
-  {
-    "snacks.nvim",
-    opts = {
-      indent = {
-        scope = { enabled = false },
-      },
-    },
   },
 }

@@ -76,12 +76,17 @@ function M.enable_keymaps()
       end
       local buf = event.buf
 
-      if package.loaded["nvim-navic"] and client.server_capabilities.documentSymbolProvider then
-        local navic = require("nvim-navic")
-        if not vim.b[buf].navic_client_id then
-          local ok = pcall(navic.attach, client, buf)
-          if ok then
-            vim.b[buf].navic_client_id = client.id
+      if client.server_capabilities.documentSymbolProvider then
+        if not package.loaded["nvim-navic"] then
+          require("config.pack").load_plugin("nvim-navic")
+        end
+        if package.loaded["nvim-navic"] then
+          local navic = require("nvim-navic")
+          if not vim.b[buf].navic_client_id then
+            local ok = pcall(navic.attach, client, buf)
+            if ok then
+              vim.b[buf].navic_client_id = client.id
+            end
           end
         end
       end
@@ -182,7 +187,7 @@ local function latest_terminal_progress()
   return latest
 end
 
-local function update_terminal_progress(client_id, token, value)
+local function update_progress(client_id, token, value)
   if value.kind == "end" then
     local progress = M._terminal_progress[client_id]
     if not progress then
@@ -198,10 +203,38 @@ local function update_terminal_progress(client_id, token, value)
   local progress = M._terminal_progress[client_id] or { tokens = {} }
   progress.tokens[token] = {
     kind = value.kind,
+    title = value.title,
+    message = value.message,
     percentage = value.percentage,
     updated = uv.hrtime(),
   }
   M._terminal_progress[client_id] = progress
+end
+
+function M.active_progress(bufnr)
+  prune_terminal_progress()
+
+  local ret = {}
+  local seen = {}
+  for _, client in ipairs(vim.lsp.get_clients({ bufnr = bufnr or 0 })) do
+    if not seen[client.id] then
+      seen[client.id] = true
+      local progress = M._terminal_progress[client.id]
+      local latest = nil
+      for _, item in pairs(progress and progress.tokens or {}) do
+        if not latest or item.updated > latest.updated then
+          latest = item
+        end
+      end
+      if latest then
+        ret[#ret + 1] = { client = client.name, item = latest }
+      end
+    end
+  end
+  table.sort(ret, function(a, b)
+    return a.client < b.client
+  end)
+  return ret
 end
 
 local function emit_terminal_progress()
@@ -229,8 +262,10 @@ function M.enable_progress_messages()
   end
   M._did_setup_progress_messages = true
 
+  local group = vim.api.nvim_create_augroup("config_lsp_progress_messages", { clear = true })
+
   vim.api.nvim_create_autocmd("LspProgress", {
-    group = vim.api.nvim_create_augroup("config_lsp_progress_messages", { clear = true }),
+    group = group,
     callback = function(event)
       local data = event.data or {}
       local params = data.params or {}
@@ -249,8 +284,16 @@ function M.enable_progress_messages()
         status = value.kind == "end" and "success" or "running",
         title = value.title or client.name,
       })
-      update_terminal_progress(client.id, token, value)
+      update_progress(client.id, token, value)
       emit_terminal_progress()
+      vim.schedule(vim.cmd.redrawstatus)
+    end,
+  })
+
+  vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
+    group = group,
+    callback = function()
+      vim.schedule(vim.cmd.redrawstatus)
     end,
   })
 end

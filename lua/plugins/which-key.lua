@@ -54,22 +54,12 @@ return {
       separator = "➜",
       breadcrumb = "»",
       rules = {
-        -- Search / Find / Grep  (single consistent icon)
-        { pattern = "live grep", icon = "󰍉", color = "blue" },
+        -- Search / Find / Grep
         { pattern = "grep", icon = "󰍉", color = "blue" },
         { pattern = "search", icon = "󰍉", color = "blue" },
-        { pattern = "find files", icon = "󰍉", color = "blue" },
-        { pattern = "find buffer", icon = "󰍉", color = "blue" },
         { pattern = "find", icon = "󰍉", color = "blue" },
 
         -- Git
-        { pattern = "git diff", icon = "󰊢", color = "orange" },
-        { pattern = "git stash", icon = "󰊢", color = "orange" },
-        { pattern = "git status", icon = "󰊢", color = "orange" },
-        { pattern = "git log", icon = "󰊢", color = "orange" },
-        { pattern = "git browse", icon = "󰊢", color = "orange" },
-        { pattern = "git blame", icon = "󰊢", color = "orange" },
-        { pattern = "git file", icon = "󰊢", color = "orange" },
         { pattern = "git", icon = "󰊢", color = "orange" },
 
         -- Files / Buffers / Explorer / Scratch
@@ -182,7 +172,7 @@ return {
       },
     },
     disable = {
-      ft = { "TelescopePrompt", "neo-tree" },
+      ft = {},
     },
   },
   keys = {

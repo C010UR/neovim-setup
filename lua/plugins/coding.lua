@@ -4,6 +4,7 @@ local mini = require("config.mini")
 return {
   {
     "nvim-mini/mini.pairs",
+    event = { "InsertEnter" },
     opts = {
       modes = { insert = true, command = true, terminal = false },
       skip_next = [=[[%w%%%'%[%"%.%`%$]]=],
@@ -17,10 +18,12 @@ return {
   },
   {
     "folke/ts-comments.nvim",
+    event = { "BufReadPre", "BufNewFile" },
     opts = {},
   },
   {
     "nvim-mini/mini.ai",
+    event = { "BufReadPre", "BufNewFile" },
     opts = function()
       local ai = require("mini.ai")
       return {
@@ -54,12 +57,8 @@ return {
     end,
   },
   {
-    "nvim-mini/mini.comment",
-    version = false,
-    opts = {},
-  },
-  {
     "nvim-mini/mini.surround",
+    event = { "BufReadPre", "BufNewFile" },
     version = false,
     opts = {},
   },
@@ -99,6 +98,7 @@ return {
     dependencies = {
       {
         "SmiteshP/nvim-navic",
+        lazy = true,
         main = "nvim-navic",
         opts = function()
           local icons = require("config.icons")

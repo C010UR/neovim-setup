@@ -13,12 +13,10 @@
 ---   <Tab> / <S-Tab>       next / previous mode sheet
 ---   ] / [                 next / previous special-context sheet
 ---   1-9                   jump within the current sheet group
-local collect = require("config.cheatsheet.collect")
-local context_tables = require("config.cheatsheet.tables.contexts")
 local glyphs = require("config.cheatsheet.glyphs")
-local render = require("config.cheatsheet.render")
 
 local M = {}
+local _highlights_ready = false
 
 local SHEETS = {
   {
@@ -211,6 +209,8 @@ local function append_sections(doc, sections)
 end
 
 local function build_doc(id)
+  local collect = require("config.cheatsheet.collect")
+  local context_tables = require("config.cheatsheet.tables.contexts")
   local sheet = sheet_by_id(id)
   local doc = { id = id, title = sheet.title, subtitle = sheet.subtitle, legend = LEGEND, sections = {} }
 
@@ -237,6 +237,11 @@ local function build_doc(id)
 end
 
 local function render_buffer(buf, id, win)
+  local render = require("config.cheatsheet.render")
+  if not _highlights_ready then
+    render.setup_highlights()
+    _highlights_ready = true
+  end
   local doc = build_doc(id)
   local width = vim.api.nvim_win_get_width(win or 0)
   render.render(buf, doc, width)
@@ -403,8 +408,6 @@ function M.setup()
     return
   end
   M._did_setup = true
-
-  render.setup_highlights()
 
   vim.api.nvim_create_user_command("Cheatsheet", function(opts)
     M.open(opts.args)

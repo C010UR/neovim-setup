@@ -38,7 +38,7 @@ return {
           path = "/tmp/99/" .. basename .. ".debug",
           print_on_error = true,
         },
-        tmp_dir = "./tmp/99",
+        tmp_dir = vim.fn.stdpath("state") .. "/99",
         completion = {
           custom_rules = { ".opencode/skills" },
           files = {},

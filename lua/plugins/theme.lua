@@ -46,21 +46,21 @@ return {
         end,
       })
       vim.cmd.colorscheme("jb")
-      phpstorm.apply()
-      fix_borders()
     end,
   },
   {
     "folke/tokyonight.nvim",
+    lazy = true,
     opts = { style = "night" },
     config = function(_, opts)
       require("tokyonight").setup(opts)
     end,
   },
-  { "ellisonleao/gruvbox.nvim" },
+  { "ellisonleao/gruvbox.nvim", lazy = true },
   {
     "catppuccin/nvim",
     name = "catppuccin",
+    lazy = true,
     opts = {
       flavour = "frappe",
       lsp_styles = {
@@ -72,35 +72,14 @@ return {
         },
       },
       integrations = {
-        aerial = true,
-        alpha = true,
-        dashboard = true,
         flash = true,
-        fzf = true,
         grug_far = true,
-        headlines = true,
-        illuminate = true,
-        indent_blankline = { enabled = true },
-        leap = true,
         mason = true,
         mini = true,
         navic = { enabled = true, custom_bg = "lualine" },
-        neotree = true,
-        notify = true,
         snacks = true,
         treesitter_context = true,
         which_key = true,
-      },
-    },
-    specs = {
-      {
-        "akinsho/bufferline.nvim",
-        optional = true,
-        opts = function(_, opts)
-          if (vim.g.colors_name or ""):find("catppuccin") then
-            opts.highlights = require("catppuccin.special.bufferline").get_theme()
-          end
-        end,
       },
     },
   },

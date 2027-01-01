@@ -1,6 +1,14 @@
+local env = require("config.env")
+if not env.has("python") then
+  return {}
+end
+
 local lsp = require("config.lsp")
 
+local python_lsp = vim.g.python_lsp or "ty"
+
 local python_root_markers = {
+  "ty.toml",
   "pyproject.toml",
   "ruff.toml",
   ".ruff.toml",
@@ -20,7 +28,12 @@ return {
     "neovim/nvim-lspconfig",
     opts = {
       servers = {
+        ty = {
+          enabled = python_lsp == "ty",
+          root_markers = python_root_markers,
+        },
         pyright = {
+          enabled = python_lsp == "pyright",
           root_markers = python_root_markers,
         },
         ruff = {

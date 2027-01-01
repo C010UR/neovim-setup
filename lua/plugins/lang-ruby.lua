@@ -1,3 +1,8 @@
+local env = require("config.env")
+if not env.has("ruby") then
+  return {}
+end
+
 local ruby_lsp = vim.g.ruby_lsp or "ruby_lsp"
 local formatter = vim.g.ruby_formatter or "rubocop"
 

@@ -1,13 +1,20 @@
+local env = require("config.env")
 local finder = require("config.finder")
 local root = require("config.root")
 
 local dashboard_splash = "lights"
 local fallback_splash = "fire"
+local cached_splash = nil
+local cached_splash_name = nil
 
 local function resolve_splash()
+  if cached_splash then
+    return cached_splash, cached_splash_name
+  end
   local ok, splash = pcall(require("milli").load, { splash = dashboard_splash })
   if ok and splash and splash.frames then
-    return splash, dashboard_splash
+    cached_splash, cached_splash_name = splash, dashboard_splash
+    return cached_splash, cached_splash_name
   end
   vim.notify(
     ("milli.nvim: splash %q not found, falling back to %q (try :MilliInstall %s)"):format(
@@ -17,7 +24,9 @@ local function resolve_splash()
     ),
     vim.log.levels.WARN
   )
-  return require("milli").load({ splash = fallback_splash }), fallback_splash
+  cached_splash = require("milli").load({ splash = fallback_splash })
+  cached_splash_name = fallback_splash
+  return cached_splash, cached_splash_name
 end
 
 local function startup_directory_arg()
@@ -80,7 +89,14 @@ local function schedule_directory_dashboard()
   })
 end
 
+local function should_show_dashboard()
+  return #vim.api.nvim_list_uis() > 0 and (vim.fn.argc(-1) == 0 or startup_directory_arg() ~= nil)
+end
+
 local function setup_milli_dashboard()
+  if not should_show_dashboard() then
+    return
+  end
   local _, active_splash = resolve_splash()
   -- Use milli's built-in renderer and its own splash colors.
   require("milli").snacks({ splash = active_splash, loop = true })
@@ -105,11 +121,16 @@ return {
     lazy = false,
     priority = 1000,
     opts = function()
-      local splash = resolve_splash()
+      local header = ""
+      if should_show_dashboard() then
+        local splash = resolve_splash()
+        header = table.concat(splash.frames[1], "\n")
+      end
 
       return {
         bigfile = { enabled = true },
         quickfile = { enabled = true },
+        gh = { enabled = env.has("gh") },
         terminal = {
           win = {
             keys = {
@@ -127,7 +148,7 @@ return {
         notifier = { enabled = true },
         scope = { enabled = true },
         scroll = { enabled = true },
-        statuscolumn = { enabled = false },
+        statuscolumn = { enabled = true },
         words = { enabled = true },
         image = {
           enabled = true,
@@ -240,7 +261,7 @@ return {
             { section = "keys", gap = 1, padding = 1 },
           },
           preset = {
-            header = table.concat(splash.frames[1], "\n"),
+            header = header,
             keys = {
               { icon = " ", key = "f", desc = "Find Files", action = ":lua require('config.finder').open('files')" },
               { icon = " ", key = "n", desc = "Create New File", action = ":ene | startinsert" },
@@ -369,6 +390,34 @@ return {
         desc = "Find Git Stash",
       },
       {
+        "<leader>gi",
+        function()
+          Snacks.picker.gh_issue()
+        end,
+        desc = "GitHub Issues (open)",
+      },
+      {
+        "<leader>gI",
+        function()
+          Snacks.picker.gh_issue({ state = "all" })
+        end,
+        desc = "GitHub Issues (all)",
+      },
+      {
+        "<leader>gp",
+        function()
+          Snacks.picker.gh_pr()
+        end,
+        desc = "GitHub Pull Requests (open)",
+      },
+      {
+        "<leader>gP",
+        function()
+          Snacks.picker.gh_pr({ state = "all" })
+        end,
+        desc = "GitHub Pull Requests (all)",
+      },
+      {
         "<leader>U",
         function()
           require("config.pack").open_undotree()
@@ -378,6 +427,10 @@ return {
       {
         "<leader>uC",
         function()
+          local pack = require("config.pack")
+          for _, name in ipairs({ "tokyonight.nvim", "gruvbox.nvim", "catppuccin" }) do
+            pack.load_plugin(name)
+          end
           Snacks.picker.colorschemes()
         end,
         desc = "Browse Colorschemes",

@@ -128,15 +128,11 @@ local function should_extend(path, patterns)
   return false
 end
 
-local function merge_opts(dst, src, extend_patterns, path)
+local function merge_into(dst, src, extend_patterns, path)
   if src == nil then
     return dst
   end
-  if dst == nil then
-    return vim.deepcopy(src)
-  end
-
-  if type(dst) ~= "table" or type(src) ~= "table" then
+  if dst == nil or type(dst) ~= "table" or type(src) ~= "table" then
     return vim.deepcopy(src)
   end
 
@@ -144,18 +140,20 @@ local function merge_opts(dst, src, extend_patterns, path)
   local src_is_list = vim.islist(src)
   if dst_is_list or src_is_list then
     if dst_is_list and src_is_list and should_extend(path, extend_patterns) then
-      local result = vim.deepcopy(dst)
-      vim.list_extend(result, vim.deepcopy(src))
-      return result
+      vim.list_extend(dst, vim.deepcopy(src))
+      return dst
     end
     return vim.deepcopy(src)
   end
 
-  local result = vim.deepcopy(dst)
   for key, value in pairs(src) do
-    result[key] = merge_opts(result[key], value, extend_patterns, append_path(path, key))
+    dst[key] = merge_into(dst[key], value, extend_patterns, append_path(path, key))
   end
-  return result
+  return dst
+end
+
+local function merge_opts(dst, src, extend_patterns, path)
+  return merge_into(dst ~= nil and vim.deepcopy(dst) or nil, src, extend_patterns, path)
 end
 
 local function list_to_set(list)
@@ -897,13 +895,27 @@ local function register_lazy_triggers(plugin)
         if not M.load_plugin(plugin.name) then
           return
         end
-        local args = opts.args or ""
-        local ok, err = pcall(vim.cmd, cmd .. (args ~= "" and (" " .. args) or ""))
+        local cmd_spec = {
+          cmd = cmd,
+          args = opts.fargs,
+          bang = opts.bang,
+          mods = opts.smods,
+        }
+        if opts.range == 1 then
+          cmd_spec.range = { opts.line1 }
+        elseif opts.range == 2 then
+          cmd_spec.range = { opts.line1, opts.line2 }
+        elseif opts.count and opts.count >= 0 then
+          cmd_spec.count = opts.count
+        end
+        local ok, err = pcall(vim.api.nvim_cmd, cmd_spec, {})
         if not ok then
           notify(("Failed to run :%s: %s"):format(cmd, err), vim.log.levels.ERROR)
         end
       end, {
         nargs = "*",
+        range = true,
+        bang = true,
         desc = ("Lazy-load %s"):format(plugin.name),
       })
     end
@@ -1172,6 +1184,7 @@ function M.setup()
   bootstrap_plugins()
 
   require("config.format").setup()
+  require("config.statusline").setup()
   require("config.tmp").setup()
   require("config.finder").setup()
   require("config.autocmds")

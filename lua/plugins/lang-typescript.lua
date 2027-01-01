@@ -1,6 +1,9 @@
 local lsp = require("config.lsp")
 
+local ts_lsp = vim.g.ts_lsp or "vtsls"
+
 local biome_root_markers = { "biome.json", "biome.jsonc", ".biome.json", ".biome.jsonc" }
+local oxlint_root_markers = { ".oxlintrc.json", ".oxlintrc.jsonc", "oxlint.config.ts", "oxlint.config.js" }
 local eslint_root_markers = {
   "eslint.config.js",
   "eslint.config.mjs",
@@ -40,7 +43,34 @@ return {
           root_markers = biome_root_markers,
           workspace_required = true,
         },
+        oxlint = {
+          root_markers = oxlint_root_markers,
+          workspace_required = true,
+        },
+        tsgo = {
+          enabled = ts_lsp == "tsgo",
+          root_markers = ts_root_markers,
+          filetypes = {
+            "javascript",
+            "javascriptreact",
+            "typescript",
+            "typescriptreact",
+          },
+          settings = {
+            ["js/ts"] = {
+              inlayHints = {
+                enumMemberValues = { enabled = true },
+                functionLikeReturnTypes = { enabled = false },
+                parameterNames = { enabled = "literals", suppressWhenArgumentMatchesName = true },
+                parameterTypes = { enabled = true },
+                propertyDeclarationTypes = { enabled = true },
+                variableTypes = { enabled = false },
+              },
+            },
+          },
+        },
         vtsls = {
+          enabled = ts_lsp == "vtsls",
           root_markers = ts_root_markers,
           filetypes = {
             "javascript",
@@ -249,9 +279,10 @@ return {
     "mason-org/mason.nvim",
     opts = {
       ensure_installed = {
-        "vtsls",
+        ts_lsp,
         "eslint-lsp",
         "biome",
+        "oxlint",
       },
     },
   },

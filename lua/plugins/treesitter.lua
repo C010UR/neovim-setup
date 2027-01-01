@@ -1,6 +1,8 @@
 return {
   {
     "nvim-treesitter/nvim-treesitter",
+    event = { "BufReadPre", "BufNewFile" },
+    cmd = { "TSUpdate", "TSInstall", "TSLog", "TSUninstall" },
     branch = "main",
     version = false,
     hooks = {
@@ -75,6 +77,7 @@ return {
   },
   {
     "nvim-treesitter/nvim-treesitter-textobjects",
+    event = { "BufReadPre", "BufNewFile" },
     branch = "main",
     dependencies = { "nvim-treesitter/nvim-treesitter" },
     opts = {
@@ -109,6 +112,7 @@ return {
 
   {
     "nvim-treesitter/nvim-treesitter-context",
+    event = { "BufReadPre", "BufNewFile" },
     opts = {
       enabled = true,
       max_lines = 6,

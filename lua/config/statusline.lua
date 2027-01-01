@@ -1,8 +1,10 @@
 local icons = require("config.icons")
-local lualine = require("config.lualine")
+local lsp = require("config.lsp")
 local root = require("config.root")
 
 local M = {}
+
+local SPINNER_FRAMES = { "⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏" }
 
 local blink_icon = true
 local blink_timer = nil
@@ -39,11 +41,11 @@ local MODE_LABELS = {
   t = { "t", "StModeOther" },
 }
 
-local LSP_CLIENT_OPTS = { always_visible = false }
-local LSP_PROGRESS_OPTS = { show_client = false, show_message = false }
-local BREADCRUMB_OPTS = { highlight = true }
-
 local has_devicons, devicons = pcall(require, "nvim-web-devicons")
+
+local function sanitize(text)
+  return tostring(text or ""):gsub("%%", "%%%%")
+end
 
 local function hl(group, text)
   if text == nil or text == "" then
@@ -206,7 +208,7 @@ local function get_filename()
   if not path then
     return nil
   end
-  return hl("StBase", lualine.sanitize_statusline(path))
+  return hl("StBase", sanitize(path))
 end
 
 local function get_macro_reading()
@@ -233,31 +235,53 @@ local function get_macro_reading()
   end
 
   local icon = blink_icon and "" or " "
-  return "%#RecordingHl#" .. icon .. "%#StBase#" .. " Rec @"
+  return "%#RecordingHl#" .. icon .. "%#StBase#" .. " Rec @" .. is_rec
 end
 
 local function get_lsp_clients()
-  local text = lualine.lsp_clients_text(LSP_CLIENT_OPTS)
-  if text == "" then
+  if vim.bo.buftype ~= "" then
     return nil
   end
-  return hl("StLsp", text)
+  local seen, count = {}, 0
+  for _, client in ipairs(vim.lsp.get_clients({ bufnr = 0 })) do
+    if not seen[client.name] then
+      seen[client.name] = true
+      count = count + 1
+    end
+  end
+  if count == 0 then
+    return nil
+  end
+  return hl("StLsp", sanitize((" %d"):format(count)))
 end
 
 local function get_lsp_progress()
-  local text = lualine.lsp_progress_text(LSP_PROGRESS_OPTS)
-  if text == "" then
+  if vim.bo.buftype ~= "" then
     return nil
   end
-  return hl("StLsp", text)
+  local entries = lsp.active_progress(0)
+  if #entries == 0 then
+    return nil
+  end
+  local spinner = SPINNER_FRAMES[math.floor((vim.uv.hrtime() / 1e6) / 80) % #SPINNER_FRAMES + 1]
+  local parts = {}
+  for _, entry in ipairs(entries) do
+    local pct = type(entry.item.percentage) == "number" and math.floor(entry.item.percentage + 0.5) or nil
+    parts[#parts + 1] = pct and string.format("%3d%%", pct) or spinner
+  end
+  return hl("StLsp", sanitize(table.concat(parts, " | ")))
 end
 
 local function get_breadcrumbs()
-  local text = lualine.breadcrumbs_text(BREADCRUMB_OPTS)
-  if text == "" then
+  if not package.loaded["nvim-navic"] then
     return nil
   end
-  return text
+  local navic = require("nvim-navic")
+  if not navic.is_available() then
+    return nil
+  end
+  local text = navic.get_location({ highlight = true, safe_output = true })
+  return text ~= "" and text or nil
 end
 
 function M.render()

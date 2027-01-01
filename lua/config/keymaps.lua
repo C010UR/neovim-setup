@@ -157,8 +157,6 @@ map("o", "n", "'Nn'[v:searchforward]", { expr = true, desc = "Next Search Result
 map("n", "N", "'nN'[v:searchforward].'zv'", { expr = true, desc = "Prev Search Result" })
 map("x", "N", "'nN'[v:searchforward]", { expr = true, desc = "Prev Search Result" })
 map("o", "N", "'nN'[v:searchforward]", { expr = true, desc = "Prev Search Result" })
-map({ "n", "x", "o" }, ";", ";", { desc = "Repeat f/t Motion", remap = false })
-map({ "n", "x", "o" }, ",", ",", { desc = "Repeat f/t Motion (Reverse)", remap = false })
 map("i", ",", ",<c-g>u", { desc = "Insert Comma (Undo Breakpoint)" })
 map("i", ".", ".<c-g>u", { desc = "Insert Period (Undo Breakpoint)" })
 map("i", ";", ";<c-g>u", { desc = "Insert Semicolon (Undo Breakpoint)" })
@@ -185,6 +183,7 @@ map("n", "gcO", "O<esc>Vcx<esc><cmd>normal gcc<cr>fxa<bs>", { desc = "Add Commen
 -- The results sidebar is Trouble when available (plugins/trouble.lua);
 -- these keymaps fall back to the native windows otherwise.
 local function trouble_toggle(mode)
+  require("config.pack").load_plugin("trouble.nvim")
   local ok, trouble = pcall(require, "trouble")
   if ok then
     trouble.toggle({ mode = mode, focus = false })

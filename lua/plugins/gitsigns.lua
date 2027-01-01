@@ -1,5 +1,3 @@
-local git = require("config.git_status")
-
 return {
   "lewis6991/gitsigns.nvim",
   event = { "BufReadPre", "BufNewFile" },
@@ -53,8 +51,4 @@ return {
       col = 1,
     },
   },
-  config = function(_, opts)
-    git.ensure_highlights()
-    require("gitsigns").setup(opts)
-  end,
 }

@@ -1,3 +1,8 @@
+local env = require("config.env")
+if not env.has("rust") then
+  return {}
+end
+
 local diagnostics = vim.g.rust_diagnostics or "rust-analyzer"
 
 local cargo_root_markers = {

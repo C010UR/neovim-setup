@@ -44,6 +44,21 @@ function M.root(opts)
   return root.get({ buf = opts.buf, normalize = true })
 end
 
+local function try_fff(method, args)
+  if not require("config.pack").load_plugin("fff.nvim") then
+    return false
+  end
+  local ok_mod, fff = pcall(require, "fff")
+  if not ok_mod or type(fff[method]) ~= "function" then
+    return false
+  end
+  local ok_call, result = pcall(fff[method], args)
+  if not ok_call then
+    return false
+  end
+  return true, result
+end
+
 --- Open a finder by id (see `SOURCES`).
 ---@param id string
 ---@param opts? { cwd?: string, root?: boolean, buf?: number, search?: string }
@@ -51,10 +66,18 @@ function M.open(id, opts)
   opts = vim.deepcopy(opts or {})
 
   if id == "files" then
-    return require("fff").find_files({ cwd = M.root(opts), query = opts.search })
+    local ok, res = try_fff("find_files", { cwd = M.root(opts), query = opts.search })
+    if ok then
+      return res
+    end
+    return Snacks.picker.files({ cwd = M.root(opts), search = opts.search })
   end
   if id == "grep" then
-    return require("fff").live_grep({ cwd = M.root(opts), query = opts.search })
+    local ok, res = try_fff("live_grep", { cwd = M.root(opts), query = opts.search })
+    if ok then
+      return res
+    end
+    return Snacks.picker.grep({ cwd = M.root(opts), search = opts.search })
   end
 
   local source = SOURCES[id] or id
@@ -70,7 +93,11 @@ end
 ---@param opts? { cwd?: string, root?: boolean, buf?: number }
 function M.grep_visual(opts)
   opts = vim.deepcopy(opts or {})
-  return require("fff").live_grep_under_cursor({ cwd = M.root(opts) })
+  local ok, res = try_fff("live_grep_under_cursor", { cwd = M.root(opts) })
+  if ok then
+    return res
+  end
+  return Snacks.picker.grep_word({ cwd = M.root(opts) })
 end
 
 --- Same as `open` but as a callable for keymaps.

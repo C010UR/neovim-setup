@@ -2,8 +2,10 @@ local format = require("config.format")
 local icons = require("config.icons")
 local lsp = require("config.lsp")
 
+local lua_lsp = vim.g.lua_lsp or "emmylua_ls"
+
 local lua_root_markers = {
-  { ".luarc.json", ".luarc.jsonc" },
+  { ".emmyrc.json", ".emmyrc.lua", ".luarc.json", ".luarc.jsonc" },
   "stylua.toml",
   ".stylua.toml",
   "selene.toml",
@@ -35,19 +37,21 @@ end
 return {
   {
     "folke/lazydev.nvim",
+    ft = "lua",
     opts = {
       library = {
         { path = "${3rd}/luv/library", words = { "vim%.uv" } },
         { path = "/usr/share/hypr/stubs", words = { "hl%.", "Hyprland" } },
       },
       enabled = function(root_dir)
-        return not vim.uv.fs_stat(root_dir .. "/.luarc.json")
+        return lua_lsp == "lua_ls" and not vim.uv.fs_stat(root_dir .. "/.luarc.json")
       end,
     },
   },
   -- Base LSP and Mason integration shared by language-specific specs.
   {
     "neovim/nvim-lspconfig",
+    event = { "BufReadPre", "BufNewFile" },
     dependencies = {
       "mason-org/mason.nvim",
       { "mason-org/mason-lspconfig.nvim", config = function() end },
@@ -91,7 +95,27 @@ return {
       },
       servers = {
         stylua = { enabled = false },
+        emmylua_ls = {
+          enabled = lua_lsp == "emmylua_ls",
+          root_markers = lua_root_markers,
+          settings = {
+            Lua = {
+              runtime = { version = "LuaJIT" },
+              workspace = {
+                library = { vim.env.VIMRUNTIME },
+              },
+              hint = {
+                enable = true,
+                paramHint = true,
+                indexHint = false,
+                localHint = false,
+                overrideHint = true,
+              },
+            },
+          },
+        },
         lua_ls = {
+          enabled = lua_lsp == "lua_ls",
           root_markers = lua_root_markers,
           settings = {
             Lua = {
@@ -157,11 +181,10 @@ return {
           end
 
           if opts.folds.enabled and client:supports_method("textDocument/foldingRange") then
-            if vim.o.foldmethod == "indent" then
-              vim.opt_local.foldmethod = "expr"
-            end
-            if vim.o.foldexpr == "" or vim.o.foldexpr == "0" then
-              vim.opt_local.foldexpr = "v:lua.vim.lsp.foldexpr()"
+            local win = vim.fn.bufwinid(buf)
+            if win ~= -1 and vim.wo[win].foldmethod == "indent" then
+              vim.wo[win].foldmethod = "expr"
+              vim.wo[win].foldexpr = "v:lua.vim.lsp.foldexpr()"
             end
           end
 
@@ -246,14 +269,17 @@ return {
   },
   {
     "mason-org/mason.nvim",
-    lazy = false,
+    cmd = { "Mason", "MasonInstall", "MasonUpdate", "MasonUninstall", "MasonLog" },
     keys = { { "<leader>cm", "<cmd>Mason<cr>", desc = "Mason" } },
     opts_extend = { "ensure_installed" },
     opts = {
-      ensure_installed = {
+      ensure_installed = require("config.env").has("fish") and {
         "stylua",
         "shfmt",
         "fish-lsp",
+      } or {
+        "stylua",
+        "shfmt",
       },
     },
     config = function(_, opts)

@@ -3,7 +3,8 @@ local format = require("config.format")
 return {
   {
     "stevearc/conform.nvim",
-    lazy = false,
+    event = { "BufReadPre", "BufNewFile", "BufWritePre" },
+    cmd = { "ConformInfo" },
     dependencies = { "mason-org/mason.nvim" },
     keys = {
       {

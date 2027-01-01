@@ -9,7 +9,11 @@ M.relativePath = function()
   if absolute_path == nil or project_root == nil then
     return nil
   end
-  return absolute_path:sub(#project_root + 2)
+  local prefix = project_root:gsub("/+$", "") .. "/"
+  if absolute_path:sub(1, #prefix) == prefix then
+    return absolute_path:sub(#prefix + 1)
+  end
+  return absolute_path
 end
 
 M.currentLineNumber = function()

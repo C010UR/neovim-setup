@@ -1,6 +1,15 @@
 return {
   src = "https://github.com/dmtrKovalenko/fff.nvim",
+  lazy = true,
   build = function()
+    if vim.fn.executable("curl") == 0 and vim.fn.executable("cargo") == 0 then
+      vim.notify(
+        "fff.nvim: curl or cargo not found; skipping binary download (finder will fall back to snacks.picker)",
+        vim.log.levels.WARN,
+        { title = "fff.nvim" }
+      )
+      return
+    end
     require("fff.download").download_or_build_binary()
   end,
   config = function(_, opts)
@@ -12,87 +21,38 @@ return {
       local normal = vim.api.nvim_get_hl(0, { name = "Normal", link = false })
       local float_bg = normal.bg
 
-      local function with_float_bg(name, source, extras)
+      local function copy_hl(name, source, overrides)
         local hl = vim.api.nvim_get_hl(0, { name = source, link = false })
-        local def = { fg = hl.fg, bg = float_bg }
-        if hl.bold then
-          def.bold = true
-        end
-        if hl.italic then
-          def.italic = true
-        end
-        if hl.underline then
-          def.underline = true
-        end
-        vim.api.nvim_set_hl(0, name, vim.tbl_extend("force", def, extras or {}))
+        local def = {
+          fg = hl.fg,
+          bg = hl.bg,
+          bold = hl.bold,
+          italic = hl.italic,
+          underline = hl.underline,
+        }
+        vim.api.nvim_set_hl(0, name, vim.tbl_extend("force", def, overrides or {}))
       end
 
-      with_float_bg("FffTitle", "Title")
-      with_float_bg("FffFileInfoSection", "Title")
+      copy_hl("FffTitle", "Title", { bg = float_bg })
+      copy_hl("FffFileInfoSection", "Title", { bg = float_bg })
 
       local cl = vim.api.nvim_get_hl(0, { name = "CursorLine", link = false })
-      local cursor_bg = cl.bg
-      if not cursor_bg then
-        local psel_fallback = vim.api.nvim_get_hl(0, { name = "PmenuSel", link = false })
-        cursor_bg = psel_fallback.bg
-      end
-      vim.api.nvim_set_hl(0, "FffCursor", {
-        fg = cl.fg,
-        bg = cursor_bg,
-        bold = cl.bold,
-        italic = cl.italic,
-        underline = cl.underline,
-      })
+      local cursor_bg = cl.bg or vim.api.nvim_get_hl(0, { name = "PmenuSel", link = false }).bg
+      copy_hl("FffCursor", "CursorLine", { bg = cursor_bg })
+      copy_hl("FffSelectedActive", "PmenuSel", { bold = true })
+      copy_hl("FffComment", "Comment", { bg = "NONE" })
 
-      local psel = vim.api.nvim_get_hl(0, { name = "PmenuSel", link = false })
-      vim.api.nvim_set_hl(0, "FffSelectedActive", {
-        fg = psel.fg,
-        bg = psel.bg,
-        bold = true,
-        italic = psel.italic,
-        underline = psel.underline,
-      })
-
-      local comment = vim.api.nvim_get_hl(0, { name = "Comment", link = false })
-      vim.api.nvim_set_hl(0, "FffComment", {
-        fg = comment.fg,
-        bg = "NONE",
-        bold = comment.bold,
-        italic = comment.italic,
-        underline = comment.underline,
-      })
-
-      local git_signs = {
-        { "FffGitSignStaged", "FFFGitSignStaged" },
-        { "FffGitSignModified", "FFFGitSignModified" },
-        { "FffGitSignDeleted", "FFFGitSignDeleted" },
-        { "FffGitSignRenamed", "FFFGitSignRenamed" },
-        { "FffGitSignUntracked", "FFFGitSignUntracked" },
-        { "FffGitSignIgnored", "FFFGitSignIgnored" },
-      }
-      for _, pair in ipairs(git_signs) do
-        local new_name, orig_name = pair[1], pair[2]
-        local hl = vim.api.nvim_get_hl(0, { name = orig_name, link = false })
-        vim.api.nvim_set_hl(0, new_name, { fg = hl.fg, bg = float_bg })
-      end
-
-      local git_selected = {
-        { "FffGitSignStagedSelected", "FFFGitSignStagedSelected" },
-        { "FffGitSignModifiedSelected", "FFFGitSignModifiedSelected" },
-        { "FffGitSignDeletedSelected", "FFFGitSignDeletedSelected" },
-        { "FffGitSignRenamedSelected", "FFFGitSignRenamedSelected" },
-        { "FffGitSignUntrackedSelected", "FFFGitSignUntrackedSelected" },
-        { "FffGitSignIgnoredSelected", "FFFGitSignIgnoredSelected" },
-      }
-      for _, pair in ipairs(git_selected) do
-        local new_name, orig_name = pair[1], pair[2]
-        local hl = vim.api.nvim_get_hl(0, { name = orig_name, link = false })
-        vim.api.nvim_set_hl(0, new_name, { fg = hl.fg, bg = cursor_bg })
+      for _, suffix in ipairs({ "Staged", "Modified", "Deleted", "Renamed", "Untracked", "Ignored" }) do
+        local base = vim.api.nvim_get_hl(0, { name = "FFFGitSign" .. suffix, link = false })
+        vim.api.nvim_set_hl(0, "FffGitSign" .. suffix, { fg = base.fg, bg = float_bg })
+        local sel = vim.api.nvim_get_hl(0, { name = "FFFGitSign" .. suffix .. "Selected", link = false })
+        vim.api.nvim_set_hl(0, "FffGitSign" .. suffix .. "Selected", { fg = sel.fg, bg = cursor_bg })
       end
     end
 
     setup_fff_highlights()
     vim.api.nvim_create_autocmd("ColorScheme", {
+      group = vim.api.nvim_create_augroup("config_fff_highlights", { clear = true }),
       callback = setup_fff_highlights,
     })
   end,

@@ -5,6 +5,8 @@
 return {
   {
     src = "https://github.com/folke/trouble.nvim",
+    lazy = true,
+    cmd = { "Trouble" },
     opts = {},
   },
 }
